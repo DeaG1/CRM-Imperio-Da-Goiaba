@@ -173,7 +173,13 @@ export const pedidos = pgTable('pedidos', {
   dataPedido: dia('data_pedido').notNull(),
   entrega: dia('entrega').notNull(),
   pesoKg: qty('peso_kg').notNull().default(0),
+  // valor = total da venda (faturamento) = soma dos itens − desconto comercial
   valor: money('valor').notNull().default(0),
+  // desconto comercial, dado no lançamento; descontoPct preenchido quando foi informado em %
+  desconto: money('desconto').notNull().default(0),
+  descontoPct: numeric('desconto_pct', { precision: 7, scale: 3, mode: 'number' }),
+  // desconto por antecipação, dado na baixa: entra no caixa valor − descontoAntecipacao
+  descontoAntecipacao: money('desconto_antecipacao').notNull().default(0),
   status: text('status', { enum: ['Pendente', 'Em rota', 'Entregue', 'Devolvido', 'Cancelado'] }).notNull().default('Pendente'),
   pag: text('pag', { enum: ['Pago', 'Pendente', 'Atrasado'] }).notNull().default('Pendente'),
   venc: dia('venc'),

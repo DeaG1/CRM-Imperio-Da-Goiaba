@@ -154,6 +154,36 @@ export function PedidoForm({ ui }: { ui: Vals }) {
             </div>
             <div />
           </div>
+          {/* desconto comercial (no lançamento), em R$ ou % sobre a soma dos itens */}
+          <div style={{ padding: "12px 14px", borderTop: "1px solid #e7ece3", background: "#fff", display: "grid", gap: "10px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+              <label style={{ flex: "1", minWidth: "200px", fontSize: "13px", fontWeight: "700", color: "#0f2a18" }}>
+                Desconto comercial
+                <span style={{ display: "block", fontSize: "11.5px", fontWeight: "500", color: "#6b7a6f" }}>
+                  Em reais ou em porcentagem sobre os itens
+                </span>
+              </label>
+              <select data-field="descontoTipo" value={ui.draft.descontoTipo ?? 'R$'} onChange={ui.updateDraft}
+                style={{ padding: "9px 8px", border: "1px solid #d3dbcf", borderRadius: "8px", fontSize: "13px", fontFamily: "'Inter',sans-serif", color: "#16241b", background: "#fff" }}>
+                <option value="R$">R$</option>
+                <option value="%">%</option>
+              </select>
+              <input data-field="descontoInput" value={ui.draft.descontoInput ?? ''} onChange={ui.updateDraft} inputMode="decimal"
+                placeholder={ui.draft.descontoTipo === '%' ? '0' : '0,00'}
+                style={{ width: "130px", padding: "9px 11px", border: `1px solid ${ui.pedTotals.descontoMaior ? "#d6334a" : "#d3dbcf"}`, borderRadius: "8px", fontSize: "13px", fontFamily: "'Inter',sans-serif", fontVariantNumeric: "tabular-nums", textAlign: "right", color: "#16241b", background: "#fff", boxSizing: "border-box" }} />
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr auto", rowGap: "4px", fontSize: "13px", fontVariantNumeric: "tabular-nums" }}>
+              <span style={{ color: "#66756a" }}>Subtotal dos itens</span>
+              <span style={{ textAlign: "right", color: "#16241b" }}>{ui.pedTotals.subtotal}</span>
+              <span style={{ color: "#66756a" }}>Desconto comercial</span>
+              <span style={{ textAlign: "right", color: ui.pedTotals.temDesconto ? "#b3283d" : "#66756a" }}>− {ui.pedTotals.desconto}</span>
+              <span style={{ fontWeight: "700", color: "#0f2a18", borderTop: "1px solid #e7ece3", paddingTop: "6px" }}>Total da venda</span>
+              <span style={{ textAlign: "right", fontWeight: "700", fontSize: "15px", color: "#0f2a18", borderTop: "1px solid #e7ece3", paddingTop: "6px" }}>{ui.pedTotals.total}</span>
+            </div>
+            {ui.pedTotals.descontoMaior ? (
+              <div role="alert" style={{ fontSize: "12px", color: "#b3283d" }}>O desconto não pode ser maior que o subtotal dos itens.</div>
+            ) : null}
+          </div>
         </div>
         <div>
           <label style={{ fontSize: "11.5px", fontWeight: "600", color: "#4f5e54", marginBottom: "5px", display: "block" }}>

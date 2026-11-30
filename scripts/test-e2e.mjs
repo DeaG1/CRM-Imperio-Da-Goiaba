@@ -132,6 +132,23 @@ async function testes() {
   ok(r.status === 201 && r.data.valor === 39.88, 'venda guarda centavos (12,5 × 3,19 = 39,875 → 39,88)', r.data && r.data.valor);
   await adm('DELETE', '/api/pedidos/' + encodeURIComponent(r.data.id));
   await adm('DELETE', '/api/entradas/' + entCent.id);
+  // desconto comercial na venda: em R$ e em %
+  r = await adm('POST', '/api/pedidos', { cliente: cli.nome, dataPedido: hoje, entrega: hoje, desconto: 15.5, itens: [{ produtoId: 1, nome: 'Batata', un: 'KG', kg: 100, preco: 3.2 }] });
+  ok(r.status === 201 && r.data.valor === 304.5 && r.data.desconto === 15.5 && r.data.descontoPct === '', 'venda: desconto comercial em R$ (320 − 15,50 = 304,50)', r.data && [r.data.valor, r.data.desconto]);
+  const vDesc = r.data;
+  r = await adm('PUT', '/api/pedidos/' + encodeURIComponent(vDesc.id), { ...vDesc, descontoPct: 2.5, desconto: 0 });
+  ok(r.status === 200 && r.data.desconto === 8 && r.data.valor === 312 && r.data.descontoPct === 2.5, 'venda: desconto comercial em % (2,5% de 320 = 8,00 → 312,00)', r.data && [r.data.valor, r.data.desconto, r.data.descontoPct]);
+  ok((await adm('PUT', '/api/pedidos/' + encodeURIComponent(vDesc.id), { ...vDesc, descontoPct: 150 })).status === 400, 'venda: desconto acima de 100% recusado');
+  // desconto por antecipação na baixa
+  r = await adm('PUT', '/api/pedidos/' + encodeURIComponent(vDesc.id), { ...r.data, pag: 'Pago', dataPagIso: hoje, bancoId: '1', descontoAntecipacao: 6.24 });
+  ok(r.status === 200 && r.data.pag === 'Pago' && r.data.descontoAntecipacao === 6.24 && r.data.valor === 312, 'baixa com desconto por antecipação (venda continua 312,00; desconto 6,24)', r.data && [r.data.valor, r.data.descontoAntecipacao]);
+  const vPaga = r.data;
+  ok((await adm('PUT', '/api/pedidos/' + encodeURIComponent(vDesc.id), { ...vPaga, descontoAntecipacao: 400 })).status === 400, 'antecipação maior que a venda é recusada');
+  r = await fun('PUT', '/api/pedidos/' + encodeURIComponent(vDesc.id), { ...vPaga, descontoAntecipacao: 100 });
+  ok(r.status === 200 && r.data.descontoAntecipacao === 6.24, 'funcionário não altera o desconto por antecipação', r.data && r.data.descontoAntecipacao);
+  r = await adm('PUT', '/api/pedidos/' + encodeURIComponent(vDesc.id), { ...vPaga, pag: 'Pendente' });
+  ok(r.data.descontoAntecipacao === 0, 'estornar o recebimento zera o desconto por antecipação');
+  await adm('DELETE', '/api/pedidos/' + encodeURIComponent(vDesc.id));
   // desconto na compra (R$ 2,00 por caixa): 40 CX a R$ 25,50 = 1.020,00 − 80,00 = 940,00 a pagar
   r = await adm('POST', '/api/entradas', { fornecedor: forn.nome, data: hoje, desconto: 80, itens: [{ produtoId: 4, nome: 'Alface', un: 'CX', kg: 40, preco: 25.5, perdaKg: 0 }] });
   ok(r.status === 201 && r.data.valor === 940 && r.data.desconto === 80, 'desconto: total a pagar = itens − desconto (1.020 − 80 = 940)', r.data && [r.data.valor, r.data.desconto]);

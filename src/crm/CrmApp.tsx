@@ -252,9 +252,20 @@ export class CrmApp extends Component<Record<string, never>, any> {
     const id = '#' + ((nums.length?Math.max.apply(null,nums):2040) + 1);
     const c0 = this.state.clientes[0];
     const _h = new Date(); const _hIso = _h.getFullYear()+'-'+String(_h.getMonth()+1).padStart(2,'0')+'-'+String(_h.getDate()).padStart(2,'0');
-    this.setState({ modal:'pedido', isEditing:false, draft:{ id, cliente:c0?c0.nome:'', rota:c0?c0.rota:'Sul A', dataPedido:_hIso, entrega:_hIso, pesoKg:0, valor:0, status:'Pendente', pag:'Pendente', venc:'—', recebDias:0, perdaKg:0, motivo:'—', itens:[] } });
+    this.setState({ modal:'pedido', isEditing:false, draft:{ id, cliente:c0?c0.nome:'', rota:c0?c0.rota:'Sul A', dataPedido:_hIso, entrega:_hIso, pesoKg:0, valor:0, status:'Pendente', pag:'Pendente', venc:'—', recebDias:0, perdaKg:0, motivo:'—', descontoTipo:'R$', descontoInput:'', itens:[] } });
   };
-  editPedido = (id) => { const p = this.state.pedidos.find(x=>x.id===id); if (p) this.setState({ modal:'pedido', isEditing:true, draft:{ ...p, itens:(p.itens||[]).map(i=>({...i})) } }); };
+  editPedido = (id) => {
+    const p = this.state.pedidos.find(x=>x.id===id); if (!p) return;
+    // desconto comercial volta como foi informado: em % ou em R$
+    const emPct = p.descontoPct !== '' && p.descontoPct != null;
+    const descontoInput = emPct ? (v => String(+(+v).toFixed(3)).replace('.',','))(p.descontoPct) : (Number(p.desconto) ? this.dinheiro(p.desconto) : '');
+    this.setState({ modal:'pedido', isEditing:true, draft:{ ...p, descontoTipo: emPct ? '%' : 'R$', descontoInput, itens:(p.itens||[]).map(i=>({...i})) } });
+  };
+  /** Desconto informado na tela (R$ ou %) → valor em reais sobre a base dada. */
+  _descontoDe(tipo, entrada, base) {
+    const v = lerValor(entrada);
+    return tipo === '%' ? centavos(base * v / 100) : centavos(v);
+  }
 
   newEntrada = () => {
     const nums = this.state.entradas.map(e=>parseInt(String(e.id).replace(/\D/g,''))||0);
@@ -292,7 +303,8 @@ export class CrmApp extends Component<Record<string, never>, any> {
     const p = this.state.pedidos.find(x=>x.id===id); if (!p) return;
     const now = new Date();
     const hoje = now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
-    this.setState({ modal:'pagamento', isEditing:false, draft:{ id, dataPag: p.dataPagIso || hoje, forma: p.formaPag || 'PIX', bancoId: String(p.bancoId||'') } });
+    this.setState({ modal:'pagamento', isEditing:false, draft:{ id, dataPag: p.dataPagIso || hoje, forma: p.formaPag || 'PIX', bancoId: String(p.bancoId||''),
+      antecipTipo:'R$', antecipInput: Number(p.descontoAntecipacao) ? this.dinheiro(p.descontoAntecipacao) : '' } });
   };
 
   addItem = () => this.setState(s => ({ draft:{ ...s.draft, itens:[ ...(s.draft.itens||[]), { produtoId:'', nome:'', un:'KG', kg:'', preco:'', perdaKg:'' } ] } }));
@@ -458,6 +470,11 @@ export class CrmApp extends Component<Record<string, never>, any> {
           if (d.itens && d.itens.length) d.valor = centavos(d.valor - d.desconto); // total a pagar ao produtor
         }
         if (M === 'pedido') {
+          const bruto = (d.itens && d.itens.length) ? totalItens(d.itens) : 0;
+          if (d.descontoTipo === '%') { d.descontoPct = lerValor(d.descontoInput); d.desconto = centavos(bruto * d.descontoPct / 100); }
+          else { d.descontoPct = ''; d.desconto = centavos(lerValor(d.descontoInput)); }
+          if (d.itens && d.itens.length) d.valor = centavos(bruto - d.desconto); // total da venda
+          delete d.descontoTipo; delete d.descontoInput;
           d.recebDias = num(d.recebDias);
           await this._gravar('pedidos', d, isNew, true);
           fechar({ screen:'pedidos', periodo:'all' });
@@ -531,7 +548,9 @@ export class CrmApp extends Component<Record<string, never>, any> {
         const p = this.state.pedidos.find(x => x.id === draft.id);
         if (p) {
           const rec = this._daysBetween(p.entrega, draft.dataPag);
-          await this._gravar('pedidos', { ...p, pag:'Pago', dataPagIso:draft.dataPag, dataPag:draft.dataPag, formaPag:draft.forma, bancoId:draft.bancoId,
+          const descontoAntecipacao = this._descontoDe(draft.antecipTipo, draft.antecipInput, Number(p.valor) || 0);
+          if (descontoAntecipacao > (Number(p.valor) || 0)) { this.avisar('O desconto por antecipação não pode ser maior que o valor da venda.'); return; }
+          await this._gravar('pedidos', { ...p, pag:'Pago', dataPagIso:draft.dataPag, dataPag:draft.dataPag, formaPag:draft.forma, bancoId:draft.bancoId, descontoAntecipacao,
             recebDias: (rec!=null? rec : (p.recebDias>0? p.recebDias : 1)) }, false);
           this.avisar('Recebimento registrado.', 'ok');
         }
@@ -767,7 +786,7 @@ export class CrmApp extends Component<Record<string, never>, any> {
     const dispDe = it => { const o = availMap[_k(it)]; return o ? o.entrou-o.perda-o.saiu : 0; };
 
     // ---- itens do pedido (form) ----
-    let itemRows = [], noItens = false, pedTotals = { peso:'0 kg', valor:'R$ 0', perdaKg:'0 kg', perdaPct:'0%', perdaColor:this.GREEN };
+    let itemRows = [], noItens = false, pedTotals = { peso:'0 kg', valor:'R$ 0', perdaKg:'0 kg', perdaPct:'0%', perdaColor:this.GREEN, subtotal:'R$ 0,00', desconto:'R$ 0,00', temDesconto:false, descontoMaior:false, total:'R$ 0,00' };
     let entTotals: any = { peso:'0 kg', valor:'R$ 0' };
     const estoqueAlertas = []; let temAlertaEstoque = false;
     if ((this.state.modal === 'pedido' || this.state.modal === 'entrada') && this.state.draft) {
@@ -793,7 +812,10 @@ export class CrmApp extends Component<Record<string, never>, any> {
       const pv = totalItens(its);
       const pp = its.reduce((s,i)=>s+(+i.perdaKg||0),0);
       const ppct = pk ? pp/pk*100 : 0;
+      const dvPed = this.state.modal === 'pedido' ? this._descontoDe(this.state.draft.descontoTipo, this.state.draft.descontoInput, pv) : 0;
       pedTotals = { peso:pk.toLocaleString('pt-BR'), valor:'R$ '+this.dinheiro(pv),
+        subtotal:'R$ '+this.dinheiro(pv), desconto:'R$ '+this.dinheiro(dvPed), temDesconto: dvPed > 0, descontoMaior: dvPed > pv,
+        total:'R$ '+this.dinheiro(centavos(pv - dvPed)),
         perdaKg:pp.toLocaleString('pt-BR'), perdaPct:ppct.toFixed(1).replace('.',',')+'%',
         perdaColor: ppct<=M.perdaMax?this.GREEN:(ppct<=M.perdaAlerta?this.AMBER:this.RED) };
       const desc = this.state.modal === 'entrada' ? centavos(lerValor(this.state.draft.desconto)) : 0;
@@ -818,7 +840,8 @@ export class CrmApp extends Component<Record<string, never>, any> {
     const lancPagos = lancRaw.filter(lancPago);
     // ---- movimento de caixa por conta: tudo que já foi recebido ou pago (conta '' = caixa) ----
     const movs = [];
-    pedidosRaw.filter(p=>p.pag==='Pago').forEach(p => movs.push({ conta:String(p.bancoId||''), d:p.dataPagIso||p.entrega, ent:p.valor||0, sai:0, origem:'Venda '+p.id+' — '+p.cliente }));
+    pedidosRaw.filter(p=>p.pag==='Pago').forEach(p => movs.push({ conta:String(p.bancoId||''), d:p.dataPagIso||p.entrega, ent:centavos((p.valor||0)-(+p.descontoAntecipacao||0)), sai:0,
+      origem:'Venda '+p.id+' — '+p.cliente+(+p.descontoAntecipacao ? ' (desc. antecipação R$ '+this.dinheiro(p.descontoAntecipacao)+')' : '') }));
     entradasRaw.filter(e=>e.pago==='Pago').forEach(e => movs.push({ conta:String(e.bancoId||''), d:e.dataPag||e.data, ent:0, sai:e.valor||0, origem:'Compra '+e.id+' — '+e.fornecedor }));
     lancPagos.forEach(l => movs.push({ conta:String(l.bancoId||''), d:l.dataPag||l.data, ent:0, sai:l.valor||0, origem:l.categoria+(l.diarista?' — '+l.diarista:'')+(l.descricao?' — '+l.descricao:'') }));
     const movsPeriodo = periodo==='all' ? movs : movs.filter(m=>this.anoMes(m.d)===periodo);
@@ -886,7 +909,9 @@ export class CrmApp extends Component<Record<string, never>, any> {
     const fv = this.state.funcView || 'equipe';
     const lancTotal = lancPeriodo.reduce((s,l)=>s+(l.valor||0),0);
     const receitaBruta = receitaFat; // vem dos pedidos entregues no período
-    const custoTotal = compraMercadoria + lancTotal;
+    // desconto por antecipação dado ao receber vendas do período: despesa financeira
+    const descAntecipacao = pedidosPeriodo.filter(p=>p.pag==='Pago').reduce((s,p)=>s+(+p.descontoAntecipacao||0),0);
+    const custoTotal = compraMercadoria + lancTotal + descAntecipacao;
     const lucroLiquido = receitaBruta - custoTotal;
     const pctLucro = receitaBruta ? lucroLiquido/receitaBruta*100 : 0;
     // saldo em caixa (todas as épocas): vendas pagas − compras pagas − lançamentos pagos
@@ -973,7 +998,8 @@ export class CrmApp extends Component<Record<string, never>, any> {
     const pedidos = pedidosPeriodo.map(p => {
       const pct = p.pesoKg ? p.perdaKg/p.pesoKg*100 : 0;
       return { id:p.id, cliente:p.cliente, rota:p.rota, entrega:this._fmtDate(p.entrega),
-        itensTxt: (p.itens||[]).map(i=>(i.nome||'—')+' '+(+i.kg||0).toLocaleString('pt-BR')+' '+(i.un||'KG')).join(' · '),
+        itensTxt: (p.itens||[]).map(i=>(i.nome||'—')+' '+(+i.kg||0).toLocaleString('pt-BR')+' '+(i.un||'KG')).join(' · ')
+          + (+p.desconto ? ' · desconto R$ '+this.dinheiro(p.desconto)+(p.descontoPct!==''&&p.descontoPct!=null ? ' ('+(v => String(+(+v).toFixed(3)).replace('.',','))(p.descontoPct)+'%)' : '') : ''),
         peso:(p.pesoKg||0).toLocaleString('pt-BR'), valor: isAdmin? 'R$ '+this.dinheiro(p.valor||0) : '—',
         status:p.status, pag: isAdmin? p.pag : '—',
         receb: !isAdmin? '—' : ((p.status==='Entregue' && p.recebDias>0) ? p.recebDias+' d' : '—'),
@@ -984,7 +1010,7 @@ export class CrmApp extends Component<Record<string, never>, any> {
         pagColor: isAdmin? this.pPagColor(p.pag) : '#6b7a6f', pagBg: isAdmin? this.pPagBg(p.pag) : '#f0f3ed',
         canMarkPago: isAdmin && (p.pag==='Pendente' || p.pag==='Atrasado'),
         isPago: isAdmin && p.pag==='Pago',
-        pagInfo: p.pag==='Pago' && p.dataPag ? (p.formaPag||'')+' · '+p.dataPag : '',
+        pagInfo: p.pag==='Pago' && p.dataPag ? (p.formaPag||'')+' · '+p.dataPag+(+p.descontoAntecipacao ? ' · antecip. −R$ '+this.dinheiro(p.descontoAntecipacao) : '') : '',
         markPago:(e)=>this.openPagamento(p.id, e),
         edit:()=>this.editPedido(p.id) };
     });
@@ -1067,6 +1093,7 @@ export class CrmApp extends Component<Record<string, never>, any> {
 
     // ---- resultado financeiro (linhas de custo para a tela) ----
     const finCustos = [{ label:'Compra de mercadoria (das entradas)', value:fmtBR(compraMercadoria) }]
+      .concat(descAntecipacao > 0 ? [{ label:'Descontos por antecipação (vendas)', value:fmtBR(descAntecipacao) }] : [])
       .concat(this.LANC_CATS.filter(c=>{ let t=0; lancPeriodo.forEach(l=>{ if(l.categoria===c) t+=(l.valor||0); }); return t>0; }).map(c => { let t=0; lancPeriodo.forEach(l=>{ if(l.categoria===c) t+=(l.valor||0); }); return { label:c, value:fmtBR(t) }; }));
 
     // ---- entradas (tela) ----
@@ -1484,6 +1511,14 @@ export class CrmApp extends Component<Record<string, never>, any> {
       isContas:S==='contas', contasStats, contasReceber, contasPagar, noReceber: contasReceber.length===0, noPagar: contasPagar.length===0,
       alertaCredito, aplicarDescontoPorCaixa:this.aplicarDescontoPorCaixa,
       modalBaixa: ['pagamento','pagarEntrada','pagarLanc'].includes(this.state.modal), baixaRecebimento: this.state.modal==='pagamento',
+      ...(() => {
+        if (this.state.modal !== 'pagamento' || !this.state.draft) return { baixaVenda:'', baixaDesconto:'', baixaRecebido:'', baixaTemDesconto:false, baixaDescontoMaior:false };
+        const pv = this.state.pedidos.find(x => x.id === this.state.draft.id);
+        const valor = pv ? (Number(pv.valor) || 0) : 0;
+        const dsc = this._descontoDe(this.state.draft.antecipTipo, this.state.draft.antecipInput, valor);
+        return { baixaVenda:'R$ '+this.dinheiro(valor), baixaDesconto:'R$ '+this.dinheiro(dsc), baixaRecebido:'R$ '+this.dinheiro(centavos(valor - dsc)),
+          baixaTemDesconto: dsc > 0, baixaDescontoMaior: dsc > valor };
+      })(),
       isEstoque:S==='estoque', isFuncionarios:S==='funcionarios', isVeiculos:S==='veiculos', isBancos:S==='bancos',
       funcViewEquipe: fv==='equipe', funcViewDiarias: fv==='diarias',
       funcTabEquipe: () => this.setState({ funcView:'equipe' }), funcTabDiarias: () => this.setState({ funcView:'diarias' }),

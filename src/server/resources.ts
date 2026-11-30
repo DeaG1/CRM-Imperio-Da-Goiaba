@@ -354,13 +354,25 @@ export const resources: Record<string, ResourceDef> = {
         pag: z.enum(['Pago', 'Pendente', 'Atrasado'], { error: 'Situação de pagamento inválida.' }).default('Pendente'),
         venc: dataOpt('Vencimento'), recebDias: int('Dias até receber', 0, 3650),
         motivo: txt(60), dataPag: dataOpt('Data do pagamento'), formaPag: txt(40), bancoId: fk, itens,
+        desconto: num('Desconto'),
+        descontoPct: z.preprocess((v) => (v === '' || v == null ? null : toNum(v)),
+          numero('Desconto (%)').min(0, 'O desconto não pode ser negativo.').max(100, 'O desconto não pode passar de 100%.').nullable()),
+        descontoAntecipacao: num('Desconto por antecipação'),
       }).parse(body);
+      // desconto comercial (no lançamento): em % é calculado sobre a soma dos itens
+      const bruto = d.itens.length ? totalItens(d.itens as s.Item[]) : null;
+      if (bruto != null) {
+        if (d.descontoPct != null) d.desconto = centavos(bruto * d.descontoPct / 100);
+        d.desconto = centavos(d.desconto);
+        if (d.desconto > bruto) throw erroCampo('desconto', 'O desconto não pode ser maior que o total dos itens.');
+      }
       // vínculo com o cadastro: pelo id ou, se vier só o nome, pelo nome
       const [c] = d.clienteId != null
         ? await db.select().from(s.clientes).where(eq(s.clientes.id, d.clienteId)).limit(1)
         : d.cliente ? await db.select().from(s.clientes).where(eq(s.clientes.nome, d.cliente)).limit(1) : [];
       if (!c) throw erroCampo('cliente', d.cliente ? 'Cliente não encontrado no cadastro.' : 'Informe o cliente.');
       const out = { ...(d.itens.length ? { ...d, ...totais(d.itens as s.Item[]) } : d), clienteId: c.id, cliente: c.nome };
+      if (bruto != null) out.valor = centavos(bruto - d.desconto); // total da venda (faturamento)
       if (!out.rota) out.rota = c.rota;
       // vencimento padrão: entrega + prazo do cliente
       if (!out.venc) out.venc = addDias(out.entrega, c.prazo || 0);
@@ -371,11 +383,17 @@ export const resources: Record<string, ResourceDef> = {
         out.formaPag = existing?.formaPag ?? '';
         out.recebDias = existing?.recebDias ?? 0;
         out.bancoId = existing?.bancoId ?? null;
+        out.descontoAntecipacao = Number(existing?.descontoAntecipacao) || 0;
       }
       // "Atrasado" é calculado pelo vencimento; no banco fica Pendente/Pago
       if (out.pag === 'Atrasado') out.pag = 'Pendente';
       if (out.pag === 'Pago' && !out.dataPag) out.dataPag = hojeIso();
-      if (out.pag !== 'Pago') { out.dataPag = null; out.bancoId = null; }
+      if (out.pag !== 'Pago') { out.dataPag = null; out.bancoId = null; out.descontoAntecipacao = 0; }
+      // desconto por antecipação (na baixa): entra no caixa valor − desconto
+      out.descontoAntecipacao = centavos(out.descontoAntecipacao);
+      if (out.descontoAntecipacao > out.valor) {
+        throw erroCampo('descontoAntecipacao', 'O desconto por antecipação não pode ser maior que o valor da venda.');
+      }
       if (out.pag === 'Pago' && out.dataPag) {
         const dias = diasEntre(out.entrega, out.dataPag);
         out.recebDias = dias >= 0 ? Math.max(dias, 1) : 1;
@@ -383,7 +401,7 @@ export const resources: Record<string, ResourceDef> = {
       return out;
     },
     toClient: (r) => ({
-      ...semMeta(r), pag: situacaoPedido(r), venc: r.venc ?? '—', dataPagIso: r.dataPag ?? '', dataPag: dm(r.dataPag),
+      ...semMeta(r), pag: situacaoPedido(r), venc: r.venc ?? '—', dataPagIso: r.dataPag ?? '', dataPag: dm(r.dataPag), descontoPct: r.descontoPct ?? '',
       bancoId: str(r.bancoId), clienteId: r.clienteId ?? '',
     }),
   },
