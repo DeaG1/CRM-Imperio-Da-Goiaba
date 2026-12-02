@@ -106,6 +106,8 @@ export type ResourceDef = {
   toClient: (row: any) => any;
   /** Roda na mesma transação do PUT (ex.: renomear propaga para o histórico). */
   afterUpdate?: (tx: Db, before: any, after: any) => Promise<void>;
+  /** Roda logo depois do POST (ex.: produto novo já liberado para todos os produtores). */
+  afterCreate?: (db: Db, row: any) => Promise<void>;
   /** Pode recusar a exclusão (lança HttpError). */
   beforeDelete?: (db: Db, id: any) => Promise<void>;
   /** Mensagem quando a exclusão esbarra num vínculo do banco. */
@@ -179,6 +181,14 @@ export const resources: Record<string, ResourceDef> = {
       compra: numOpt('Preço de compra'), venda: numOpt('Preço de venda'),
     }).parse(b),
     toClient: semMeta,
+    // produto novo já vem marcado para todos os produtores (desmarca-se no cadastro de quem não fornece)
+    afterCreate: async (db, row) => {
+      for (const f of await db.select().from(s.fornecedores)) {
+        if (!(f.produtos || []).includes(row.nome)) {
+          await db.update(s.fornecedores).set({ produtos: [...(f.produtos || []), row.nome] }).where(eq(s.fornecedores.id, f.id));
+        }
+      }
+    },
     // renomear o produto atualiza vínculos de fornecedor, perdas e itens de compras/vendas
     afterUpdate: async (tx, antes, depois) => {
       if (antes.nome === depois.nome && antes.un === depois.un) return;
@@ -330,11 +340,6 @@ export const resources: Record<string, ResourceDef> = {
         ? await db.select().from(s.fornecedores).where(eq(s.fornecedores.id, d.fornecedorId)).limit(1)
         : d.fornecedor ? await db.select().from(s.fornecedores).where(eq(s.fornecedores.nome, d.fornecedor)).limit(1) : [];
       if (!f) throw erroCampo('fornecedor', d.fornecedor ? 'Fornecedor não encontrado no cadastro.' : 'Informe o fornecedor.');
-      // qualquer produtor pode entregar qualquer produto: o que vier na entrada passa a constar
-      // nos "produtos fornecidos" dele (vínculo aprendido, sem cadastro prévio)
-      const novos = [...new Set((d.itens as s.Item[]).map((i) => String(i.nome || '').trim()).filter(Boolean))]
-        .filter((n) => !(f.produtos || []).includes(n));
-      if (novos.length) await db.update(s.fornecedores).set({ produtos: [...(f.produtos || []), ...novos] }).where(eq(s.fornecedores.id, f.id));
       const out = { ...(d.itens.length ? { ...d, ...totais(d.itens as s.Item[]) } : d), fornecedorId: f.id, fornecedor: f.nome };
       if (d.itens.length) out.valor = centavos(out.valor - d.desconto);
       if (!out.venc) out.venc = addDias(out.data, f.prazo || 0); // vencimento padrão: coleta + prazo do fornecedor

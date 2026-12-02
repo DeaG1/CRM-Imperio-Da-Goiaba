@@ -24,6 +24,7 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   const db = await getDb();
   const values = await def.parse(await readJson(req), { user, db });
   const [row] = await db.insert(def.table).values(values as any).returning();
+  if (def.afterCreate) await def.afterCreate(db, row);
   await registrar(db, user, nome, (row as any).id, 'criou', null, row);
   return Response.json(def.toClient(row), { status: 201 });
 });

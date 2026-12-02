@@ -87,7 +87,7 @@ export function FornecedorForm({ ui }: { ui: Vals }) {
             aproveitamento
           </strong>
           {' '}são calculados automaticamente a partir das Entradas (compras) deste fornecedor.
-          {' '}Qualquer produto pode ser lançado na entrada de qualquer produtor; o que ele entregar passa a constar aqui sozinho.
+          {' '}Na entrada aparecem só os produtos marcados aqui. Produto novo cadastrado já vem marcado para todos os produtores.
         </div>
       </div>
     </>

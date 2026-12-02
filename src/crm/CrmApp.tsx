@@ -1621,11 +1621,11 @@ export class CrmApp extends Component<Record<string, never>, any> {
         const todos = this.state.produtos.map(x=>({ id:x.id, nome:x.nome }));
         if (this.state.modal !== 'entrada' || !this.state.draft) return todos;
         const f = this.state.fornecedores.find(x=>x.nome===this.state.draft.fornecedor);
-        const vinc = (f && f.produtos) ? f.produtos : [];
-        if (!vinc.length) return todos;
-        const dele = todos.filter(p=>vinc.indexOf(p.nome)>=0);
-        const outros = todos.filter(p=>vinc.indexOf(p.nome)<0);
-        return dele.concat(outros); // todos os produtos para todos os produtores; os dele primeiro
+        if (!f) return todos;
+        // só os produtos marcados para o produtor (+ os que já estão nos itens, ao editar entrada antiga)
+        const vinc = f.produtos || [];
+        const usados = (this.state.draft.itens||[]).map(i=>String(i.produtoId||''));
+        return todos.filter(p=>vinc.indexOf(p.nome)>=0 || usados.indexOf(String(p.id))>=0);
       })(),
       unidades: ['KG','CX','BANDEJA','UNIDADE','SACO','MAÇO'],
       fornecedorOptions: this.state.fornecedores.map(x=>x.nome),
