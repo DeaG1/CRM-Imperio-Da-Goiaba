@@ -238,7 +238,7 @@ export function PedidoForm({ ui }: { ui: Vals }) {
             Conta que recebeu
           </label>
           <select data-field="bancoId" value={ui.draft.bancoId ?? ''} onChange={ui.updateDraft} style={{ width: "100%", padding: "9px 11px", border: "1px solid #d3dbcf", borderRadius: "8px", fontSize: "13px", fontFamily: "'Inter',sans-serif", color: "#16241b", background: "#fff", boxSizing: "border-box" }}>
-            <option value="">Caixa (dinheiro, sem banco)</option>
+            <option value="">{ui.caixaOpcao || 'Caixa (dinheiro)'}</option>
             {(ui.bancoOptions || []).map((o) => (
               <option key={o.id} value={o.id}>{o.nome}</option>
             ))}

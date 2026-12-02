@@ -29,7 +29,7 @@ export function BaixaForm({ ui }: { ui: Vals }) {
       <div>
         <label style={label}>{receber ? 'Conta que recebeu' : 'Conta de onde saiu'}</label>
         <select data-field="bancoId" value={ui.draft.bancoId ?? ''} onChange={ui.updateDraft} style={campo}>
-          <option value="">Caixa (dinheiro, sem banco)</option>
+          <option value="">{ui.caixaOpcao || 'Caixa (dinheiro)'}</option>
           {(ui.bancoOptions || []).map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
         </select>
       </div>
