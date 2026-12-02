@@ -41,6 +41,11 @@ export function FornecedorForm({ ui }: { ui: Vals }) {
             <span style={{ color: "#6b7a6f", fontWeight: "400" }}>
               — {ui.qtdProdVinculados} selecionado(s)
             </span>
+            {!ui.semProdutoParaVincular ? (
+              <button type="button" onClick={ui.toggleTodosProdForn} style={{ marginLeft: "10px", background: "none", border: "none", padding: 0, color: "#1d7a3e", fontSize: "11.5px", fontWeight: 600, cursor: "pointer", textDecoration: "underline", fontFamily: "'Inter',sans-serif" }}>
+                {ui.textoTodosProdForn}
+              </button>
+            ) : null}
           </label>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "7px" }}>
             {(ui.produtoCheckList || []).map((pc, k0) => (
@@ -82,6 +87,7 @@ export function FornecedorForm({ ui }: { ui: Vals }) {
             aproveitamento
           </strong>
           {' '}são calculados automaticamente a partir das Entradas (compras) deste fornecedor.
+          {' '}Qualquer produto pode ser lançado na entrada de qualquer produtor; o que ele entregar passa a constar aqui sozinho.
         </div>
       </div>
     </>

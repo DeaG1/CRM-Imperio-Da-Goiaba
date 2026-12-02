@@ -118,10 +118,12 @@ async function testes() {
   r = await adm('PUT', '/api/pedidos/' + encodeURIComponent(ped.id), { ...ped, status: 'Entregue', pag: 'Pago', dataPagIso: addDias(hoje, 2), formaPag: 'PIX', bancoId: '1' });
   ok(r.data.pag === 'Pago' && r.data.bancoId === '1' && r.data.recebDias === 2, 'recebida no banco 1 (2 dias)', r.data);
   const forn = D.fornecedores[0];
-  await adm('PUT', '/api/fornecedores/' + forn.id, { ...forn, prazo: 10 });
+  await adm('PUT', '/api/fornecedores/' + forn.id, { ...forn, prazo: 10, produtos: [] });
   r = await adm('POST', '/api/entradas', { fornecedor: forn.nome, data: hoje, itens: [{ produtoId: 1, nome: 'Batata', un: 'KG', kg: 10, preco: 2, perdaKg: 1 }] });
   ok(r.status === 201 && r.data.venc === addDias(hoje, 10) && r.data.valor === 20, 'compra vence pelo prazo do fornecedor', r.data);
   const ent = r.data;
+  r = await adm('GET', '/api/fornecedores');
+  ok(JSON.stringify(r.data.find((x) => x.id === forn.id).produtos) === '["Batata"]', 'produto da entrada passa a constar no produtor sozinho', r.data.find((x) => x.id === forn.id).produtos);
   // centavos: 33,3 × 2,15 = 71,595 → 71,60 (não 71,59 nem 72); 10,5 × 2,35 = 24,675 → 24,68
   r = await adm('POST', '/api/entradas', { fornecedor: forn.nome, data: hoje, itens: [
     { produtoId: 1, nome: 'Batata', un: 'KG', kg: 33.3, preco: 2.15, perdaKg: 0 },

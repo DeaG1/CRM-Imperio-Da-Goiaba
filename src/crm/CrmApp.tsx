@@ -346,9 +346,14 @@ export class CrmApp extends Component<Record<string, never>, any> {
 
   newFornecedor = () => {
     const id = (this.state.fornecedores.reduce((m,x)=>Math.max(m,x.id||0),0) || 0) + 1;
-    this.setState({ modal:'fornecedor', isEditing:false, draft:{ id, nome:'', regiao:'', contato:'', prazo:0, produtos:[] } });
+    this.setState({ modal:'fornecedor', isEditing:false, draft:{ id, nome:'', regiao:'', contato:'', prazo:0, produtos:this.state.produtos.map(p=>p.nome) } });
   };
   editFornecedor = (id) => { const f = this.state.fornecedores.find(x=>x.id===id); if (f) this.setState({ modal:'fornecedor', isEditing:true, draft:{ ...f, produtos:(f.produtos||[]).slice() } }); };
+  toggleTodosProdForn = () => this.setState(s => {
+    const todos = s.produtos.map(p=>p.nome);
+    const marcados = (s.draft.produtos||[]).filter(n=>todos.indexOf(n)>=0).length;
+    return { draft:{ ...s.draft, produtos: marcados===todos.length ? [] : todos } };
+  });
   toggleProdForn = (nome) => this.setState(s => {
     const atual = (s.draft.produtos||[]).slice();
     const i = atual.indexOf(nome);
@@ -1620,7 +1625,7 @@ export class CrmApp extends Component<Record<string, never>, any> {
         if (!vinc.length) return todos;
         const dele = todos.filter(p=>vinc.indexOf(p.nome)>=0);
         const outros = todos.filter(p=>vinc.indexOf(p.nome)<0);
-        return dele.concat(outros.map(p=>({ id:p.id, nome:p.nome+'  (outro fornecedor)' })));
+        return dele.concat(outros); // todos os produtos para todos os produtores; os dele primeiro
       })(),
       unidades: ['KG','CX','BANDEJA','UNIDADE','SACO','MAÇO'],
       fornecedorOptions: this.state.fornecedores.map(x=>x.nome),
@@ -1633,6 +1638,8 @@ export class CrmApp extends Component<Record<string, never>, any> {
       }),
       semProdutoParaVincular: this.state.produtos.length===0,
       qtdProdVinculados: (this.state.draft && this.state.draft.produtos) ? this.state.draft.produtos.length : 0,
+      toggleTodosProdForn: this.toggleTodosProdForn,
+      textoTodosProdForn: (this.state.draft && this.state.produtos.length>0 && this.state.produtos.every(p=>(this.state.draft.produtos||[]).indexOf(p.nome)>=0)) ? 'Desmarcar todos' : 'Marcar todos',
       itemRows, pedTotals, noItens,
       addItem:this.addItem, updateItem:this.updateItem,
       newCliente:this.newCliente, editCurrentCliente:this.editCurrentCliente, deleteCurrentCliente:this.deleteCurrentCliente,

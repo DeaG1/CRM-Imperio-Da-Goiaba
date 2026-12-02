@@ -330,6 +330,11 @@ export const resources: Record<string, ResourceDef> = {
         ? await db.select().from(s.fornecedores).where(eq(s.fornecedores.id, d.fornecedorId)).limit(1)
         : d.fornecedor ? await db.select().from(s.fornecedores).where(eq(s.fornecedores.nome, d.fornecedor)).limit(1) : [];
       if (!f) throw erroCampo('fornecedor', d.fornecedor ? 'Fornecedor não encontrado no cadastro.' : 'Informe o fornecedor.');
+      // qualquer produtor pode entregar qualquer produto: o que vier na entrada passa a constar
+      // nos "produtos fornecidos" dele (vínculo aprendido, sem cadastro prévio)
+      const novos = [...new Set((d.itens as s.Item[]).map((i) => String(i.nome || '').trim()).filter(Boolean))]
+        .filter((n) => !(f.produtos || []).includes(n));
+      if (novos.length) await db.update(s.fornecedores).set({ produtos: [...(f.produtos || []), ...novos] }).where(eq(s.fornecedores.id, f.id));
       const out = { ...(d.itens.length ? { ...d, ...totais(d.itens as s.Item[]) } : d), fornecedorId: f.id, fornecedor: f.nome };
       if (d.itens.length) out.valor = centavos(out.valor - d.desconto);
       if (!out.venc) out.venc = addDias(out.data, f.prazo || 0); // vencimento padrão: coleta + prazo do fornecedor
