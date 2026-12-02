@@ -304,7 +304,7 @@ files.push({ file: 'AppView', comp: 'AppView', body: rootBody });
 //   LancamentoForm (custo a pagar), FornecedorForm (prazo), ClienteForm (rotas das Configurações).
 const MANUAL = new Set(['AppView', 'Login', 'layout/Sidebar', 'screens/ClienteFicha', 'modals/ModalShell',
   'screens/Funcionarios', 'modals/DiariaForm', 'screens/Bancos', 'modals/PedidoForm', 'modals/EntradaForm',
-  'modals/LancamentoForm', 'modals/FornecedorForm', 'modals/ClienteForm']);
+  'modals/LancamentoForm', 'modals/FornecedorForm', 'modals/ClienteForm', 'layout/Topbar']);
 const HEADER = '// Gerado a partir do design (Imperio da Goiaba CRM v2.dc.html) por scripts/convert-design.mjs.\n';
 for (const f of files) {
   const used = new Set();

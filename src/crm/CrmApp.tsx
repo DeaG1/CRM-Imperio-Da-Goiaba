@@ -151,6 +151,8 @@ export class CrmApp extends Component<Record<string, never>, any> {
   /** 'aaaa-mm' de uma data ISO (o servidor sempre devolve datas ISO). */
   anoMes(d) { const m = String(d||'').match(/^(\d{4})-(\d{2})/); return m ? m[1]+'-'+m[2] : null; }
   setPeriodo = (e) => this.setState({ periodo: e.target.value });
+  // calendário: um dia específico ('AAAA-MM-DD'); limpar a data volta para todos os períodos
+  setPeriodoDia = (e) => this.setState({ periodo: /^\d{4}-\d{2}-\d{2}$/.test(e.target.value) ? e.target.value : 'all' });
 
   ADMIN_ONLY_SCREENS = ['configuracoes','contas','dashboard','clientes','fornecedores','produtos','financeiro','relatorios','funcionarios','veiculos','bancos'];
   nav(key) {
@@ -664,12 +666,16 @@ export class CrmApp extends Component<Record<string, never>, any> {
     [ ...pedidosRaw.map(p=>p.entrega), ...this.state.entradas.map(e=>e.data),
       ...this.state.lancamentos.map(l=>l.data), ...(this.state.perdas||[]).map(p=>p.data) ]
       .forEach(d => { const k = this.anoMes(d); if (k) mesesComDados.add(k); });
+    const diaSel = /^\d{4}-\d{2}-\d{2}$/.test(String(this.state.periodo)) ? String(this.state.periodo) : '';
     const periodOptions = [ {v:'all',l:'Todos os períodos'} ].concat(
+      diaSel ? [{ v:diaSel, l:'Dia '+diaSel.slice(8,10)+'/'+diaSel.slice(5,7)+'/'+diaSel.slice(0,4) }] : [],
       [...mesesComDados].sort().reverse().map(k => ({ v:k, l:this.MESES[+k.slice(5,7)-1]+' '+k.slice(0,4) })));
     // período escolhido que deixou de existir (ex.: dados excluídos) volta para "todos"
     const periodo = periodOptions.some(o=>o.v===this.state.periodo) ? this.state.periodo : 'all';
+    // filtro do período: tudo, um mês ('AAAA-MM') ou um dia ('AAAA-MM-DD')
+    const noPer = (d) => periodo==='all' || (periodo.length===10 ? String(d||'').slice(0,10)===periodo : this.anoMes(d)===periodo);
     const periodLabel = (periodOptions.find(o=>o.v===periodo)||periodOptions[0]).l;
-    const pedidosPeriodo = periodo==='all' ? pedidosRaw : pedidosRaw.filter(p=>this.anoMes(p.entrega)===periodo);
+    const pedidosPeriodo = periodo==='all' ? pedidosRaw : pedidosRaw.filter(p=>noPer(p.entrega));
     const entregues = pedidosPeriodo.filter(p=>p.status==='Entregue');
     const receitaFat = entregues.reduce((s,p)=>s+(p.valor||0),0);
     const aReceber = pedidosPeriodo.filter(p=>p.pag==='Atrasado'||p.pag==='Pendente').reduce((s,p)=>s+(p.valor||0),0);
@@ -679,9 +685,9 @@ export class CrmApp extends Component<Record<string, never>, any> {
     const inadMedia = receitaFat>0 ? valorAtraso/receitaFat*100 : 0;
     // perda sobre o que foi COMPRADO: na coleta (entrada) + no depósito depois
     const entradasRaw = this.state.entradas;
-    const entradasPeriodo = periodo==='all' ? entradasRaw : entradasRaw.filter(en=>this.anoMes(en.data)===periodo);
+    const entradasPeriodo = periodo==='all' ? entradasRaw : entradasRaw.filter(en=>noPer(en.data));
     const entKgTot = entradasPeriodo.reduce((s,en)=>s+(en.pesoKg||0),0);
-    const perdasDep = periodo==='all' ? (this.state.perdas||[]) : (this.state.perdas||[]).filter(p=>this.anoMes(p.data)===periodo);
+    const perdasDep = periodo==='all' ? (this.state.perdas||[]) : (this.state.perdas||[]).filter(p=>noPer(p.data));
     const perdaDepTot = perdasDep.reduce((s,p)=>s+(+p.qtd||0),0);
     const entPerdaTot = entradasPeriodo.reduce((s,en)=>s+(en.perdaKg||0),0) + perdaDepTot;
     const perdaMedia = entKgTot ? (entPerdaTot/entKgTot*100) : 0;
@@ -839,7 +845,7 @@ export class CrmApp extends Component<Record<string, never>, any> {
     const fatorDesc = en => { const b = totalItens(en.itens || []); const dsc = +en.desconto || 0; return b > 0 && dsc > 0 ? Math.max(0, (b - dsc) / b) : 1; };
     const compraMercadoria = entradasPeriodo.reduce((s,en)=>s+(en.valor||0),0);
     const lancRaw = this.state.lancamentos;
-    const lancPeriodo = periodo==='all' ? lancRaw : lancRaw.filter(l=>this.anoMes(l.data)===periodo);
+    const lancPeriodo = periodo==='all' ? lancRaw : lancRaw.filter(l=>noPer(l.data));
     // contas a pagar: lançamento 'Pendente' é custo do período, mas ainda não saiu do caixa
     const lancPago = l => (l.pago || 'Pago') === 'Pago';
     const lancPagos = lancRaw.filter(lancPago);
@@ -849,7 +855,7 @@ export class CrmApp extends Component<Record<string, never>, any> {
       origem:'Venda '+p.id+' — '+p.cliente+(+p.descontoAntecipacao ? ' (desc. antecipação R$ '+this.dinheiro(p.descontoAntecipacao)+')' : '') }));
     entradasRaw.filter(e=>e.pago==='Pago').forEach(e => movs.push({ conta:String(e.bancoId||''), d:e.dataPag||e.data, ent:0, sai:e.valor||0, origem:'Compra '+e.id+' — '+e.fornecedor }));
     lancPagos.forEach(l => movs.push({ conta:String(l.bancoId||''), d:l.dataPag||l.data, ent:0, sai:l.valor||0, origem:l.categoria+(l.diarista?' — '+l.diarista:'')+(l.descricao?' — '+l.descricao:'') }));
-    const movsPeriodo = periodo==='all' ? movs : movs.filter(m=>this.anoMes(m.d)===periodo);
+    const movsPeriodo = periodo==='all' ? movs : movs.filter(m=>noPer(m.d));
     const nomeConta = id => { const b = this.state.bancos.find(x=>String(x.id)===String(id)); return b ? b.instituicao : 'Caixa'; };
     const somaConta = (lista, conta) => lista.filter(m=>m.conta===conta).reduce((a,m)=>({ ent:a.ent+m.ent, sai:a.sai+m.sai, n:a.n+1 }), { ent:0, sai:0, n:0 });
     const fmtSaldo = v => (v<0?'−R$ ':'R$ ')+Number(Math.abs(v)).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -1140,7 +1146,7 @@ export class CrmApp extends Component<Record<string, never>, any> {
     const estoqueRaw = Object.keys(stockMap).map(k => { const o=stockMap[k]; return { ...o, saldoN:o.entrou-o.perda-o.saiu }; }).sort((a,b)=>String(a.nome).localeCompare(String(b.nome)));
     const estoqueRows = estoqueRaw.map(o => ({ nome:o.nome, un:o.un, entrou:fmtQ(o.entrou), perda:fmtQ(o.perda), saiu:fmtQ(o.saiu), saldo:fmtQ(o.saldoN), saldoColor: o.saldoN<0?this.RED:(o.saldoN===0?'#6b7a6f':'#0f2a18') }));
     const noEstoque = estoqueRows.length===0;
-    const perdasDepPeriodo = (periodo==='all' ? (this.state.perdas||[]) : (this.state.perdas||[]).filter(p=>this.anoMes(p.data)===periodo));
+    const perdasDepPeriodo = (periodo==='all' ? (this.state.perdas||[]) : (this.state.perdas||[]).filter(p=>noPer(p.data)));
     const perdasRows = perdasDepPeriodo.slice().sort((a,b)=>String(b.data||'').localeCompare(String(a.data||''))).map(pe => ({
       data:this._fmtDate(pe.data), nome:pe.nome||prodNameById[String(pe.produtoId)]||'—', un:pe.un||'KG',
       qtd:fmtQ(pe.qtd), motivo:pe.motivo||'—', obs:pe.obs||'—', edit:()=>this.editPerda(pe.id)
@@ -1154,7 +1160,7 @@ export class CrmApp extends Component<Record<string, never>, any> {
 
     // ---- funcionários ----
     const funcs = this.state.funcionarios;
-    const mesFolha = periodo==='all' ? this._hojeIso().slice(0,7) : periodo;
+    const mesFolha = periodo==='all' ? this._hojeIso().slice(0,7) : periodo.slice(0,7);
     const mesFolhaLbl = this.MESES[+mesFolha.slice(5,7)-1]+' '+mesFolha.slice(0,4);
     const adiantByFunc = {}, salByFunc = {};
     lancRaw.filter(l=>this.anoMes(l.data)===mesFolha).forEach(l => { const k=String(l.funcionarioId||''); if(!k)return; if(l.categoria==='Adiantamento de salário') adiantByFunc[k]=(adiantByFunc[k]||0)+(l.valor||0); if(l.categoria==='Salário') salByFunc[k]=(salByFunc[k]||0)+(l.valor||0); });
@@ -1584,7 +1590,7 @@ export class CrmApp extends Component<Record<string, never>, any> {
       pedidoStats, pedidos, fornecedores, produtos, fornSummary,
       produtoPerdaMediaTxt, produtoPerdaMediaColor,
       // período
-      periodOptions, periodo, periodLabel, setPeriodo:this.setPeriodo,
+      periodOptions, periodo, periodLabel, setPeriodo:this.setPeriodo, setPeriodoDia:this.setPeriodoDia, periodoDia: diaSel && periodo===diaSel ? diaSel : '',
       // financeiro (vivo)
       finReceita:'R$ '+fmtBR(receitaBruta),
       finReceitaSub: entregues.length+' pedido(s) entregue(s) no período',

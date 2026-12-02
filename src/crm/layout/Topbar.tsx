@@ -1,4 +1,4 @@
-// Gerado a partir do design (Imperio da Goiaba CRM v2.dc.html) por scripts/convert-design.mjs.
+// Gerado a partir do design (Imperio da Goiaba CRM v2.dc.html); editado à mão: calendário para filtrar por dia.
 'use client';
 
 import { Fragment } from 'react';
@@ -30,6 +30,8 @@ export function Topbar({ ui }: { ui: Vals }) {
                 </Fragment>
               ))}
             </select>
+            <input type="date" value={ui.periodoDia ?? ''} onChange={ui.setPeriodoDia} title="Filtrar por um dia específico"
+              style={{ border: "none", borderLeft: "1px solid #e7ece3", paddingLeft: "8px", background: "transparent", fontSize: "12.5px", color: "#16241b", fontFamily: "'Inter',sans-serif", cursor: "pointer", outline: "none" }} />
           </div>
           {ui.isAdmin ? (
             <>
