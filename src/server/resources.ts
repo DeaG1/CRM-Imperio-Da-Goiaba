@@ -21,7 +21,7 @@ import type { Role, SessionUser } from './session';
 
 // ------------------------------------------------------------------ constantes do negócio
 export const LANC_CATS = ['Diária', 'Frete', 'Gasolina', 'Manutenção dos Carros', 'Multa', 'Salário',
-  'Adiantamento de salário', 'Vale-alimentação', 'Vale-transporte', 'FGTS', 'INSS', 'Simples Nacional',
+  'Adiantamento de salário', 'Ajuda de custo', 'Vale-alimentação', 'Vale-transporte', 'FGTS', 'INSS', 'Simples Nacional',
   'Parcelamento Impostos', 'Pagamento de conta de sócio', 'Outros'] as const;
 export const VEIC_CATS = ['Gasolina', 'Manutenção dos Carros', 'Multa'];
 export const UNIDADES = ['KG', 'CX', 'BANDEJA', 'UNIDADE', 'SACO', 'MAÇO'] as const;

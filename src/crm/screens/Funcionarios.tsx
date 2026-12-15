@@ -99,7 +99,7 @@ export function Funcionarios({ ui }: { ui: Vals }) {
                           </div>
                           <div>
                             <div style={{ fontSize: "10.5px", fontWeight: "700", color: "#6b7a6f", letterSpacing: "0.3px" }}>
-                              PAGO
+                              ÚLTIMO SALÁRIO
                             </div>
                             <div style={{ fontFamily: "'Inter',sans-serif", fontVariantNumeric: "tabular-nums", fontSize: "14px", color: "#435349", marginTop: "1px" }}>
                               {f.pagoSal}
@@ -233,7 +233,7 @@ export function Funcionarios({ ui }: { ui: Vals }) {
               <strong style={{ color: "#16241b" }}>
                 A pagar
               </strong>
-              {' '}= salário − adiantamentos − salários pagos no período. O{' '}
+              {' '}= salário − adiantamentos e ajudas de custo lançados desde o último salário pago (descontam do próximo salário). O{' '}
               <strong style={{ color: "#16241b" }}>
                 próximo pagamento
               </strong>

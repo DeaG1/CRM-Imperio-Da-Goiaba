@@ -369,7 +369,7 @@ export class CrmApp extends Component<Record<string, never>, any> {
   };
   editProduto = (id) => { const p = this.state.produtos.find(x=>x.id===id); if (p) this.setState({ modal:'produto', isEditing:true, draft:{ ...p } }); };
 
-  LANC_CATS = ['Diária','Frete','Gasolina','Manutenção dos Carros','Multa','Salário','Adiantamento de salário','Vale-alimentação','Vale-transporte','FGTS','INSS','Simples Nacional','Parcelamento Impostos','Pagamento de conta de sócio','Outros'];
+  LANC_CATS = ['Diária','Frete','Gasolina','Manutenção dos Carros','Multa','Salário','Adiantamento de salário','Ajuda de custo','Vale-alimentação','Vale-transporte','FGTS','INSS','Simples Nacional','Parcelamento Impostos','Pagamento de conta de sócio','Outros'];
   VEIC_CATS = ['Gasolina','Manutenção dos Carros','Multa'];
   newVeiculo = () => {
     const id = (this.state.veiculos.reduce((m,x)=>Math.max(m,x.id||0),0) || 0) + 1;
@@ -1160,20 +1160,28 @@ export class CrmApp extends Component<Record<string, never>, any> {
 
     // ---- funcionários ----
     const funcs = this.state.funcionarios;
-    const mesFolha = periodo==='all' ? this._hojeIso().slice(0,7) : periodo.slice(0,7);
-    const mesFolhaLbl = this.MESES[+mesFolha.slice(5,7)-1]+' '+mesFolha.slice(0,4);
-    const adiantByFunc = {}, salByFunc = {};
-    lancRaw.filter(l=>this.anoMes(l.data)===mesFolha).forEach(l => { const k=String(l.funcionarioId||''); if(!k)return; if(l.categoria==='Adiantamento de salário') adiantByFunc[k]=(adiantByFunc[k]||0)+(l.valor||0); if(l.categoria==='Salário') salByFunc[k]=(salByFunc[k]||0)+(l.valor||0); });
+    // Folha em aberto = desde o último salário pago (não pelo mês do calendário: o salário do
+    // dia 10/12 quita o trabalho de novembro, com adiantamentos dados em novembro e dezembro).
+    // Cada adiantamento (ou ajuda de custo, que faz parte do salário cadastrado) desconta do
+    // PRÓXIMO salário; ao lançar um salário o ciclo fecha.
+    const descontaSalario = c => c==='Adiantamento de salário' || c==='Ajuda de custo';
+    const ordemLanc = (a,b) => String(a.data||'').localeCompare(String(b.data||'')) || ((+a.id||0)-(+b.id||0));
+    const adiantByFunc = {}, ultSalByFunc = {};
+    lancRaw.slice().sort(ordemLanc).forEach(l => {
+      const k=String(l.funcionarioId||''); if(!k)return;
+      if(l.categoria==='Salário') { ultSalByFunc[k]=l; adiantByFunc[k]=0; }
+      else if(descontaSalario(l.categoria)) adiantByFunc[k]=(adiantByFunc[k]||0)+(l.valor||0);
+    });
     const funcionariosRows = funcs.map(f => {
-      const ad = adiantByFunc[String(f.id)]||0, sp = salByFunc[String(f.id)]||0;
-      const aPagar = Math.max(0,(f.salario||0)-ad-sp);
+      const ad = adiantByFunc[String(f.id)]||0, ultSal = ultSalByFunc[String(f.id)];
+      const aPagar = Math.max(0,(f.salario||0)-ad);
       const aberto = this.state.funcAberto === f.id;
       const meus = lancPeriodo.filter(l => String(l.funcionarioId||'')===String(f.id))
         .slice().sort((a,b)=>String(b.data||'').localeCompare(String(a.data||'')))
         .map(l => ({ data:this._fmtDate(l.data), categoria:l.categoria, descricao:l.descricao||'—',
           valor:'R$ '+fmtBR(l.valor||0),
-          corCat: l.categoria==='Adiantamento de salário' ? '#8a5a2a' : (l.categoria==='Salário' ? '#17642f' : '#2c3a31'),
-          bgCat: l.categoria==='Adiantamento de salário' ? '#f7f4ec' : (l.categoria==='Salário' ? this.GBG : '#f4f7f1'),
+          corCat: descontaSalario(l.categoria) ? '#8a5a2a' : (l.categoria==='Salário' ? '#17642f' : '#2c3a31'),
+          bgCat: descontaSalario(l.categoria) ? '#f7f4ec' : (l.categoria==='Salário' ? this.GBG : '#f4f7f1'),
           edit:()=>this.editLancamento(l.id) }));
       // último salário pago (todas as épocas) e próxima data prevista
       const salLancs = lancRaw.filter(l => String(l.funcionarioId||'')===String(f.id) && l.categoria==='Salário')
@@ -1187,14 +1195,14 @@ export class CrmApp extends Component<Record<string, never>, any> {
       else if (diasAte < 0) { pagStatus='atrasado '+Math.abs(diasAte)+'d'; pagStatusColor=this.RED; pagStatusBg=this.RBG; }
       else if (diasAte <= 5) { pagStatus='vence em '+diasAte+'d'; pagStatusColor=this.AMBER; pagStatusBg=this.ABG; }
       else { pagStatus='em '+diasAte+'d'; pagStatusColor=this.GREEN; pagStatusBg=this.GBG; }
-      return { nome:f.nome, cargo:f.cargo||'—', tel:f.tel||'—', salario:'R$ '+fmtBR(f.salario||0), adiantado:'R$ '+fmtBR(ad), pagoSal:'R$ '+fmtBR(sp), aPagar:'R$ '+fmtBR(aPagar), aPagarColor: aPagar>0?this.AMBER:this.GREEN, adiantar:(ev)=>this.adiantarFuncionario(f.id,ev), edit:()=>this.editFuncionario(f.id),
+      return { nome:f.nome, cargo:f.cargo||'—', tel:f.tel||'—', salario:'R$ '+fmtBR(f.salario||0), adiantado:'R$ '+fmtBR(ad), pagoSal: ultSal ? 'R$ '+fmtBR(ultSal.valor||0) : '—', aPagar:'R$ '+fmtBR(aPagar), aPagarColor: aPagar>0?this.AMBER:this.GREEN, adiantar:(ev)=>this.adiantarFuncionario(f.id,ev), edit:()=>this.editFuncionario(f.id),
         ultimoPagTxt: ultimoPag ? this._fmtDate(ultimoPag) : 'nunca',
         diaPagTxt: String(f.diaPag||5),
         iniciais: String(f.nome||'?').split(' ').filter(w=>w.length>2).slice(0,2).map(w=>w[0]).join('').toUpperCase() || '?',
         proxPagTxt: this._fmtDate(proxIso), pagStatus, pagStatusColor, pagStatusBg,
         podePagar: aPagar>0, aPagarNum:aPagar,
         pagar:(ev)=>this.pagarSalario(f.id, aPagar, ev),
-        quitadoTxt: aPagar>0 ? '' : 'salário do mês quitado',
+        quitadoTxt: aPagar>0 ? '' : 'adiantamentos já cobrem o próximo salário',
         toggle:(ev)=>this.toggleFunc(f.id,ev), aberto, seta: aberto ? '▾' : '▸',
         rowBg: aberto ? '#ffffff' : 'transparent',
         lancs:meus, semLancs: meus.length===0,
@@ -1202,13 +1210,13 @@ export class CrmApp extends Component<Record<string, never>, any> {
     });
     const noFunc = funcionariosRows.length===0;
     const folhaTotal = funcs.reduce((s,f)=>s+(f.salario||0),0);
-    const adiantTotal = Object.keys(adiantByFunc).reduce((s,k)=>s+adiantByFunc[k],0);
-    const salPagoTotal = Object.keys(salByFunc).reduce((s,k)=>s+salByFunc[k],0);
+    const adiantTotal = funcs.reduce((s,f)=>s+(adiantByFunc[String(f.id)]||0),0);
+    const aPagarTotal = funcionariosRows.reduce((s,r)=>s+r.aPagarNum,0);
     const funcStats = [
       { label:'Funcionários', value:String(funcs.length), sub:'cadastrados' },
       { label:'Folha mensal', value:'R$ '+fmtBR(folhaTotal), sub:'soma dos salários' },
-      { label:'Adiantado no mês', value:'R$ '+fmtBR(adiantTotal), sub:mesFolhaLbl },
-      { label:'A pagar no mês', value:'R$ '+fmtBR(Math.max(0,folhaTotal-adiantTotal-salPagoTotal)), sub:'salários − adiantado − pago · '+mesFolhaLbl }
+      { label:'Adiantado em aberto', value:'R$ '+fmtBR(adiantTotal), sub:'desde o último salário de cada um' },
+      { label:'A pagar nos próximos salários', value:'R$ '+fmtBR(aPagarTotal), sub:'salários − adiantamentos em aberto' }
     ];
 
     // ---- lançamentos (lista + relatório/ledger) ----
