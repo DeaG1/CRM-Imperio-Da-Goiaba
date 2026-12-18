@@ -28,6 +28,12 @@ export const configSchema = z.object({
   metas: metasSchema.default({}),
   rotas: z.array(z.string().trim().min(1).max(60)).min(1, 'Cadastre ao menos uma rota.').max(100).optional(),
   empresa: z.object({ nome: z.string().trim().min(1, 'Informe o nome da empresa.').max(120) }).partial().optional(),
+  etiqueta: z.object({
+    empresa: z.string().trim().max(80), endereco: z.string().trim().max(80), bairro: z.string().trim().max(80),
+    cidade: z.string().trim().max(80), cep: z.string().trim().max(20), tel: z.string().trim().max(40),
+    textoLegal: z.string().trim().max(1000),
+    largura: n(15, 150), altura: n(15, 150), colunas: z.coerce.number().int().min(1).max(4), espaco: n(0, 30), margem: n(0, 30),
+  }).partial().optional(),
 });
 
 /** Junta o salvo com o padrão (campos novos ganham o valor padrão). */
@@ -37,6 +43,7 @@ export function mesclar(salvo: Record<string, unknown> | null | undefined): Conf
     metas: { ...CONFIG_PADRAO.metas, ...(s.metas || {}) },
     rotas: Array.isArray(s.rotas) && s.rotas.length ? s.rotas : CONFIG_PADRAO.rotas,
     empresa: { ...CONFIG_PADRAO.empresa, ...(s.empresa || {}) },
+    etiqueta: { ...CONFIG_PADRAO.etiqueta, ...(s.etiqueta || {}) },
   };
 }
 
@@ -52,6 +59,7 @@ export async function salvarConfig(db: Db, entrada: unknown, por: string): Promi
     metas: { ...antes.metas, ...d.metas },
     rotas: d.rotas ? [...new Set(d.rotas)] : antes.rotas,
     empresa: { ...antes.empresa, ...(d.empresa || {}) },
+    etiqueta: { ...antes.etiqueta, ...(d.etiqueta || {}) },
   });
   const m = depois.metas;
   const erro = (msg: string) => { throw new z.ZodError([{ code: 'custom', path: ['metas'], message: msg, input: null }]); };

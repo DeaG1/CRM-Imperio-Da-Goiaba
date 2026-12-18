@@ -14,6 +14,6 @@ export const PUT = handle(async (req: Request) => {
   const quem = await requireUser(['admin']);
   const db = await getDb();
   const { antes, depois } = await salvarConfig(db, await readJson(req), quem.nome);
-  await registrar(db, quem, 'configuracoes', 1, 'alterou', { ...antes.metas, rotas: antes.rotas, empresa: antes.empresa.nome }, { ...depois.metas, rotas: depois.rotas, empresa: depois.empresa.nome });
+  await registrar(db, quem, 'configuracoes', 1, 'alterou', { ...antes.metas, rotas: antes.rotas, empresa: antes.empresa.nome, etiqueta: antes.etiqueta }, { ...depois.metas, rotas: depois.rotas, empresa: depois.empresa.nome, etiqueta: depois.etiqueta });
   return Response.json(depois);
 });

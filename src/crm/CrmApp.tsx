@@ -365,7 +365,7 @@ export class CrmApp extends Component<Record<string, never>, any> {
 
   newProduto = () => {
     const id = (this.state.produtos.reduce((m,x)=>Math.max(m,x.id||0),0) || 0) + 1;
-    this.setState({ modal:'produto', isEditing:false, draft:{ id, nome:'', un:'KG' } });
+    this.setState({ modal:'produto', isEditing:false, draft:{ id, nome:'', un:'KG', ean:'', conteudo:'', gluten:'nao', etiquetaTexto:'' } });
   };
   editProduto = (id) => { const p = this.state.produtos.find(x=>x.id===id); if (p) this.setState({ modal:'produto', isEditing:true, draft:{ ...p } }); };
 
@@ -616,6 +616,7 @@ export class CrmApp extends Component<Record<string, never>, any> {
       { key:'entradas', label:'Entradas (Compras)', badge:'' },
       { key:'pedidos', label:'Saídas (Vendas)', badge:'' },
       { key:'estoque', label:'Estoque', badge:'' },
+      { key:'etiquetas', label:'Etiquetas', badge:'' },
       { key:'fornecedores', label:'Fornecedores', badge:'' },
       { key:'produtos', label:'Produtos', badge:'' },
       { key:'funcionarios', label:'Funcionários', badge:'' },
@@ -644,6 +645,7 @@ export class CrmApp extends Component<Record<string, never>, any> {
       fornecedores:['Fornecedores — Produtores Rurais','Norte do PR · preços de compra e variação'],
       produtos:['Produtos','Preço, margem e perda — calculados das compras e vendas'],
       estoque:['Estoque','Quantidade por produto — entradas − perdas − saídas'],
+      etiquetas:['Etiquetas','Etiqueta do produto e de rastreabilidade do produtor, na impressora térmica'],
       funcionarios:['Funcionários','Salários, adiantamentos e valores a pagar'],
       veiculos:['Veículos','Frota — gasolina, manutenção e multas por carro'],
       bancos:['Bancos','Contas da empresa — de onde sai cada lançamento'],
@@ -1519,6 +1521,13 @@ export class CrmApp extends Component<Record<string, never>, any> {
       navItems, screenTitle:titles[S][0], screenSub:titles[S][1],
       isDashboard:S==='dashboard', isPedidos:S==='pedidos', isFornecedores:S==='fornecedores',
       isProdutos:S==='produtos', isFinanceiro:S==='financeiro', isRelatorios:S==='relatorios', isEntradas:S==='entradas',
+      isEtiquetas:S==='etiquetas',
+      etq: {
+        produtos: this.state.produtos, fornecedores: this.state.fornecedores, clientes: this.state.clientes, entradas: this.state.entradas,
+        config: { ...CONFIG_PADRAO.etiqueta, ...((this.state.config && this.state.config.etiqueta) || {}) },
+        isAdmin, hoje: this._hojeIso(), avisar: this.avisar,
+        recarregar: () => this._recarregarDados(), aplicarConfig: (config) => this.setState({ config }),
+      },
       isConfiguracoes:S==='configuracoes', cfgTab: this.state.cfgTab || 'metas', cfgSetTab:this.cfgSetTab,
       cfgDraft: this.state.cfgDraft || this._cfgCopia(), cfgAlterado: !!this.state.cfgDraft && JSON.stringify(this.state.cfgDraft) !== JSON.stringify(this._cfgCopia()),
       updateMeta:this.updateMeta, updateRotas:this.updateRotas, updateEmpresa:this.updateEmpresa, salvarConfig:this.salvarConfig, descartarConfig:this.descartarConfig,

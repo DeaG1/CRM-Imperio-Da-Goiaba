@@ -1,4 +1,4 @@
-// Baseado no design (Imperio da Goiaba CRM v2.dc.html) e mantido à mão: inclui a tela de Contas a pagar/receber.
+// Baseado no design (Imperio da Goiaba CRM v2.dc.html) e mantido à mão: inclui as telas de Contas a pagar/receber e Etiquetas.
 'use client';
 
 import type { Vals } from './types';
@@ -17,6 +17,7 @@ import { Financeiro } from './screens/Financeiro';
 import { Contas } from './screens/Contas';
 import { Configuracoes } from './screens/Configuracoes';
 import { Relatorios } from './screens/Relatorios';
+import { Etiquetas } from './screens/Etiquetas';
 import { ModalShell } from './modals/ModalShell';
 import { Login } from './Login';
 import { Sidebar } from './layout/Sidebar';
@@ -40,6 +41,7 @@ export function AppView({ ui }: { ui: Vals }) {
                 {ui.isFornecedores ? <Fornecedores ui={ui} /> : null}
                 {ui.isProdutos ? <Produtos ui={ui} /> : null}
                 {ui.isEstoque ? <Estoque ui={ui} /> : null}
+                {ui.isEtiquetas ? <Etiquetas ui={ui} /> : null}
                 {ui.isFuncionarios ? <Funcionarios ui={ui} /> : null}
                 {ui.isBancos ? <Bancos ui={ui} /> : null}
                 {ui.isVeiculos ? <Veiculos ui={ui} /> : null}

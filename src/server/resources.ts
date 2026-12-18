@@ -16,6 +16,7 @@ import type { Db } from './db';
 import * as s from './db/schema';
 import { hojeBR } from '../shared/datas';
 import { centavos, totalItens } from '../shared/dinheiro';
+import { CAMPOS_ETIQUETA, normalizarEan, type TipoEtiqueta } from '../shared/etiquetas';
 import { HttpError, notFound } from './http';
 import type { Role, SessionUser } from './session';
 
@@ -126,6 +127,11 @@ const situacaoPedido = (r: any) => {
   if (r.pag === 'Atrasado') return 'Atrasado';
   return r.venc && r.venc < hojeIso() ? 'Atrasado' : 'Pendente';
 };
+/** Campos de etiqueta que o cliente exige (null = padrão do sistema). */
+const listaCampos = (tipo: TipoEtiqueta) => z.array(z.string()).max(30)
+  .transform((a) => [...new Set(a)].filter((id) => CAMPOS_ETIQUETA[tipo].some((c) => c.id === id)));
+const camposEtiqueta = z.object({ produto: listaCampos('produto'), rastreio: listaCampos('rastreio') })
+  .nullable().optional().transform((v) => v ?? null);
 const erroCampo = (path: string, message: string) =>
   new z.ZodError([{ code: 'custom', path: [path], message, input: null }]);
 
@@ -146,6 +152,7 @@ export const resources: Record<string, ResourceDef> = {
       prazo: int('Prazo de pagamento', 0, 365),
       tend: z.preprocess((v) => v || '→', z.enum(['↑', '→', '↓'])),
       ult: txt(40), obs: txt(2000),
+      etiquetaCampos: camposEtiqueta,
     }).parse(b),
     // `desde`: data do cadastro (a ficha usa o que vier antes: cadastro ou 1º pedido)
     toClient: (r) => ({ ...semMeta(r), desde: r.criadoEm ? hojeBR(new Date(r.criadoEm)) : '' }),
@@ -179,6 +186,10 @@ export const resources: Record<string, ResourceDef> = {
     parse: (b) => z.object({
       nome: obrig('o nome do produto', 120), un: unidade,
       compra: numOpt('Preço de compra'), venda: numOpt('Preço de venda'),
+      ean: z.preprocess(normalizarEan, z.string({ error: 'Código de barras inválido: use os 13 dígitos do EAN (o último é o verificador).' })),
+      conteudo: txt(40),
+      gluten: z.preprocess((v) => (v === 'sim' ? 'sim' : 'nao'), z.enum(['nao', 'sim'])),
+      etiquetaTexto: txt(1000),
     }).parse(b),
     toClient: semMeta,
     // produto novo já vem marcado para todos os produtores (desmarca-se no cadastro de quem não fornece)

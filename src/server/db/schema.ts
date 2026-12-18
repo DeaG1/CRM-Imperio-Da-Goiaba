@@ -68,6 +68,8 @@ export const clientes = pgTable('clientes', {
   tend: text('tend').notNull().default('→'),
   ult: text('ult').notNull().default('—'),
   obs: text('obs').notNull().default(''),
+  // campos que este cliente exige em cada etiqueta (null = padrão)
+  etiquetaCampos: jsonb('etiqueta_campos').$type<{ produto: string[]; rastreio: string[] } | null>(),
   criadoEm: criadoEm(),
 });
 
@@ -77,6 +79,11 @@ export const produtos = pgTable('produtos', {
   un: text('un').notNull().default('KG'),
   compra: money('compra'), // preço de referência (usado quando não há compras)
   venda: money('venda'),
+  // etiqueta do produto: código de barras (EAN-13), conteúdo ("400g"), aviso de glúten e textos legais
+  ean: text('ean').notNull().default(''),
+  conteudo: text('conteudo').notNull().default(''),
+  gluten: text('gluten', { enum: ['nao', 'sim'] }).notNull().default('nao'),
+  etiquetaTexto: text('etiqueta_texto').notNull().default(''), // vazio = texto padrão das Configurações
   criadoEm: criadoEm(),
 });
 

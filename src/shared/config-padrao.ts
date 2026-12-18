@@ -25,6 +25,12 @@ export const CONFIG_PADRAO = {
   },
   rotas: ['Sul A', 'Leste B', 'Norte C', 'Oeste D'],
   empresa: { nome: 'Império da Goiaba' },
+  // etiquetas: quem embala (sai na etiqueta de rastreabilidade) e o tamanho do rolo da impressora
+  etiqueta: {
+    empresa: '', endereco: '', bairro: '', cidade: '', cep: '', tel: '',
+    textoLegal: 'Produto isento de validade de acordo com a portaria MAPA 458 de 21/07/2022 e RDC 727 de 01/07/22\nProduto com informação nutricional voluntária conforme IN 75/2020',
+    largura: 50, altura: 50, colunas: 2, espaco: 3, margem: 1, // mm
+  },
 };
 export type Config = typeof CONFIG_PADRAO;
 export type Metas = Config['metas'];

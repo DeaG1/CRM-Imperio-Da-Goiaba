@@ -126,6 +126,16 @@ async function testes() {
   const prodNovo = r.data;
   r = await adm('GET', '/api/fornecedores');
   ok(r.data.length > 0 && r.data.every((x) => x.produtos.includes('Produto Novo Teste')), 'produto novo já vem marcado para todos os produtores', r.data.map((x) => x.produtos));
+  // etiqueta: EAN-13 (12 dígitos ganham o verificador), glúten, conteúdo e campos por cliente
+  r = await adm('PUT', '/api/produtos/' + prodNovo.id, { ...prodNovo, ean: '789820507012', conteudo: '400g', gluten: 'qualquer' });
+  ok(r.status === 200 && r.data.ean === '7898205070125' && r.data.conteudo === '400g' && r.data.gluten === 'nao', 'etiqueta: EAN completa o verificador e glúten padrão "não contém"', r.data);
+  r = await adm('PUT', '/api/produtos/' + prodNovo.id, { ...r.data, ean: '7898205070120' });
+  ok(r.status === 400 && /EAN/.test(r.data.erro), 'etiqueta: EAN com verificador errado é recusado', r.data);
+  r = await adm('PUT', '/api/clientes/' + cli.id, { ...cli, etiquetaCampos: { produto: ['ean', 'nome', 'inventado', 'ean'], rastreio: ['produtor'] } });
+  ok(r.status === 200 && JSON.stringify(r.data.etiquetaCampos) === '{"produto":["ean","nome"],"rastreio":["produtor"]}', 'etiqueta: campos do cliente salvos (sem repetidos nem desconhecidos)', r.data.etiquetaCampos);
+  r = await adm('PUT', '/api/clientes/' + cli.id, { ...r.data, tel: '(43) 0000-0000' });
+  ok(r.data.etiquetaCampos && r.data.etiquetaCampos.rastreio[0] === 'produtor', 'etiqueta: editar o cliente mantém os campos da etiqueta');
+  await adm('PUT', '/api/clientes/' + cli.id, { ...cli, etiquetaCampos: null });
   await adm('DELETE', '/api/produtos/' + prodNovo.id);
   // centavos: 33,3 × 2,15 = 71,595 → 71,60 (não 71,59 nem 72); 10,5 × 2,35 = 24,675 → 24,68
   r = await adm('POST', '/api/entradas', { fornecedor: forn.nome, data: hoje, itens: [
@@ -189,6 +199,9 @@ async function testes() {
   ok(r.status === 200 && r.data.metas.perdaMax === 8 && r.data.metas.markupMin === 60 && r.data.rotas.join() === 'Centro,Norte', 'salvar metas mantendo as outras');
   ok((await adm('PUT', '/api/configuracoes', { metas: { perdaMax: 20, perdaAlerta: 5 } })).status === 400, 'meta incoerente recusada');
   ok((await fun('GET', '/api/configuracoes')).data.empresa.nome === 'Goiaba Teste', 'funcionário lê as configurações');
+  r = await adm('PUT', '/api/configuracoes', { etiqueta: { empresa: 'Capital Teste', cep: '86420-000', largura: 50, colunas: 2 } });
+  ok(r.status === 200 && r.data.etiqueta.empresa === 'Capital Teste' && r.data.etiqueta.altura === 50 && /MAPA 458/.test(r.data.etiqueta.textoLegal) && r.data.empresa.nome === 'Goiaba Teste', 'etiqueta: dados da empresa salvos sem perder o resto', r.data.etiqueta);
+  ok((await adm('PUT', '/api/configuracoes', { etiqueta: { colunas: 9 } })).status === 400, 'etiqueta: mais de 4 colunas recusado');
 
   grupo('Usuários e senha');
   r = await adm('POST', '/api/usuarios', { nome: 'Carla', usuario: 'carla', senha: 'segredo1', role: 'colaborador' });
