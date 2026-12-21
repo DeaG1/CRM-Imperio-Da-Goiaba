@@ -30,7 +30,7 @@ export const configSchema = z.object({
   empresa: z.object({ nome: z.string().trim().min(1, 'Informe o nome da empresa.').max(120) }).partial().optional(),
   etiqueta: z.object({
     empresa: z.string().trim().max(80), endereco: z.string().trim().max(80), bairro: z.string().trim().max(80),
-    cidade: z.string().trim().max(80), cep: z.string().trim().max(20), tel: z.string().trim().max(40),
+    cidade: z.string().trim().max(80), cep: z.string().trim().max(20), tel: z.string().trim().max(40), fruta: z.string().trim().max(60),
     textoLegal: z.string().trim().max(1000),
     largura: n(15, 150), altura: n(15, 150), colunas: z.coerce.number().int().min(1).max(4), espaco: n(0, 30), margem: n(0, 30),
   }).partial().optional(),

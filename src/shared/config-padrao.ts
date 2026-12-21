@@ -27,7 +27,10 @@ export const CONFIG_PADRAO = {
   empresa: { nome: 'Império da Goiaba' },
   // etiquetas: quem embala (sai na etiqueta de rastreabilidade) e o tamanho do rolo da impressora
   etiqueta: {
-    empresa: '', endereco: '', bairro: '', cidade: '', cep: '', tel: '',
+    // padrão = etiqueta que a Império já usava (foto enviada pela Keila em 21/12/2026)
+    empresa: 'Capital da Goiaba', endereco: 'Rod PR 218, KM20, S/N', bairro: 'Bairro Matão', cidade: 'Carlópolis - PR',
+    cep: '86420-000', tel: '(43) 99928-5237',
+    fruta: 'Goiaba Vermelha', // nome que sai na etiqueta de rastreio (vazio = nome do produto)
     textoLegal: 'Produto isento de validade de acordo com a portaria MAPA 458 de 21/07/2022 e RDC 727 de 01/07/22\nProduto com informação nutricional voluntária conforme IN 75/2020',
     largura: 50, altura: 50, colunas: 2, espaco: 3, margem: 1, // mm
   },

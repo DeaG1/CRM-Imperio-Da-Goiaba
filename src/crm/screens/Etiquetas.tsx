@@ -67,7 +67,13 @@ export function Etiquetas({ ui }: { ui: Vals }) {
     : null;
   const marcados = produto ? E.fornecedores.filter((f) => (f.produtos || []).includes(produto.nome)) : [];
   const produtorManual = E.fornecedores.find((f) => String(f.id) === fornecedorId) || null;
-  const produtor = entradaSel === OUTRO || !loteEscolhido ? produtorManual : produtorDoLote;
+  // rastreio: o produtor é escolhido na mão (só a entrada decide quando o lote sai na etiqueta)
+  const usaLote = tipo === 'produto' || campos[tipo].includes('lote');
+  const produtor = !usaLote || entradaSel === OUTRO || !loteEscolhido ? produtorManual : produtorDoLote;
+  // rastreio com fruta fixa (ex.: "Goiaba Vermelha"): não precisa escolher produto
+  const fruta = tipo === 'rastreio' ? String(cfg.fruta || '').trim() : '';
+  const mostraProduto = !fruta || usaLote;
+  const listaProdutores = mostraProduto && marcados.length ? marcados : [...E.fornecedores].sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
   const cliente = E.clientes.find((c) => String(c.id) === clienteId) || null;
 
   const escolherCliente = (id: string) => {
@@ -81,11 +87,13 @@ export function Etiquetas({ ui }: { ui: Vals }) {
   });
 
   const n = Math.max(0, Math.min(500, parseInt(qtd, 10) || 0));
-  const dados = produto ? {
+  const dados = produto || fruta ? {
     tipo, campos: campos[tipo], empresa: cfg, emb,
-    produto: { nome: produto.nome, conteudo: produto.conteudo, ean: produto.ean, gluten: produto.gluten, etiquetaTexto: produto.etiquetaTexto },
+    produto: produto && mostraProduto
+      ? { nome: produto.nome, conteudo: produto.conteudo, ean: produto.ean, gluten: produto.gluten, etiquetaTexto: produto.etiquetaTexto }
+      : { nome: fruta },
     produtor: produtor ? { nome: produtor.nome, regiao: produtor.regiao || '' } : null,
-    lote: loteEscolhido ? String(loteEscolhido.id) : '',
+    lote: usaLote && loteEscolhido ? String(loteEscolhido.id) : '',
   } : null;
 
   // o que falta para a etiqueta sair completa
@@ -134,13 +142,13 @@ export function Etiquetas({ ui }: { ui: Vals }) {
             ))}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
-            <div>
+            {mostraProduto ? <div>
               <label style={label}>Produto</label>
               <select value={produtoId} onChange={(e) => { setProdutoId(e.target.value); setEntradaSel(''); setFornecedorId(''); }} style={campo}>
                 {!E.produtos.length ? <option value="">Nenhum produto cadastrado</option> : null}
                 {E.produtos.map((p) => <option key={p.id} value={String(p.id)}>{p.nome}{p.conteudo ? ' ' + p.conteudo : ''}</option>)}
               </select>
-            </div>
+            </div> : null}
             <div>
               <label style={label}>Cliente (campos que ele exige)</label>
               <select value={clienteId} onChange={(e) => escolherCliente(e.target.value)} style={campo}>
@@ -148,29 +156,29 @@ export function Etiquetas({ ui }: { ui: Vals }) {
                 {E.clientes.map((c) => <option key={c.id} value={String(c.id)}>{c.nome}{c.etiquetaCampos ? ' ✓' : ''}</option>)}
               </select>
             </div>
-            <div>
+            {usaLote ? <div>
               <label style={label}>Lote (entrada do produtor)</label>
               <select value={entradaSel} onChange={(e) => setEntradaSel(e.target.value)} style={campo}>
                 {lotes.length ? <option value="">Última entrada · {lotes[0].fornecedor} · {String(lotes[0].data).split('-').reverse().join('/')}</option> : <option value="">Nenhuma entrada deste produto</option>}
                 {lotes.map((l) => <option key={l.id} value={String(l.id)}>{l.id} · {l.fornecedor} · {String(l.data).split('-').reverse().join('/')}</option>)}
                 <option value={OUTRO}>Outro produtor (sem entrada)</option>
               </select>
-            </div>
+            </div> : null}
             <div>
               <label style={label}>Produtor</label>
-              {entradaSel === OUTRO || !loteEscolhido ? (
+              {!usaLote || entradaSel === OUTRO || !loteEscolhido ? (
                 <select value={fornecedorId} onChange={(e) => setFornecedorId(e.target.value)} style={campo}>
                   <option value="">Escolha…</option>
-                  {(marcados.length ? marcados : E.fornecedores).map((f) => <option key={f.id} value={String(f.id)}>{f.nome}</option>)}
+                  {listaProdutores.map((f) => <option key={f.id} value={String(f.id)}>{f.nome}</option>)}
                 </select>
               ) : (
                 <input value={produtor ? produtor.nome : ''} readOnly style={{ ...campo, background: '#f4f7f1', color: '#435349' }} title="Vem da entrada escolhida" />
               )}
             </div>
-            <div>
+            {campos[tipo].includes('emb') ? <div>
               <label style={label}>Data de embalagem</label>
               <input type="date" value={emb} onChange={(e) => setEmb(e.target.value)} style={campo} />
-            </div>
+            </div> : null}
             <div>
               <label style={label}>Quantidade de etiquetas</label>
               <input type="number" min={1} max={500} value={qtd} onChange={(e) => setQtd(e.target.value)} style={campo} />
@@ -214,7 +222,7 @@ export function Etiquetas({ ui }: { ui: Vals }) {
             </button>
             {cfgAberta ? (
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '14px' }}>
-                {([['empresa', 'Nome na etiqueta (ex.: Capital da Goiaba)'], ['endereco', 'Endereço'], ['bairro', 'Bairro'], ['cidade', 'Cidade - UF'], ['cep', 'CEP'], ['tel', 'Telefone']] as [keyof EmpresaEtiqueta, string][]).map(([k, t]) => (
+                {([['empresa', 'Nome na etiqueta (ex.: Capital da Goiaba)'], ['endereco', 'Endereço'], ['bairro', 'Bairro'], ['cidade', 'Cidade - UF'], ['cep', 'CEP'], ['tel', 'Telefone'], ['fruta', 'Fruta na etiqueta de rastreio (vazio = nome do produto)']] as [keyof EmpresaEtiqueta, string][]).map(([k, t]) => (
                   <div key={k}>
                     <label style={label}>{t}</label>
                     <input value={String(cfg[k] ?? '')} onChange={(e) => mudarCfg(k, e.target.value)} style={campo} />
@@ -263,6 +271,6 @@ export function Etiquetas({ ui }: { ui: Vals }) {
 }
 
 const CONFIG_NUM: Record<keyof EmpresaEtiqueta, string | number> = {
-  empresa: '', endereco: '', bairro: '', cidade: '', cep: '', tel: '', textoLegal: '',
+  empresa: '', endereco: '', bairro: '', cidade: '', cep: '', tel: '', fruta: '', textoLegal: '',
   largura: 0, altura: 0, colunas: 0, espaco: 0, margem: 0,
 };

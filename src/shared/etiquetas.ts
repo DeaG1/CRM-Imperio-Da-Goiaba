@@ -29,7 +29,7 @@ export const CAMPOS_ETIQUETA: Record<TipoEtiqueta, { id: string; nome: string }[
     { id: 'empresa', nome: 'Nome da empresa' },
     { id: 'endereco', nome: 'Endereço, cidade e CEP' },
     { id: 'tel', nome: 'Telefone' },
-    { id: 'produto', nome: 'Produto' },
+    { id: 'produto', nome: 'Fruta / produto' },
     { id: 'produtor', nome: 'Produtor' },
     { id: 'regiao', nome: 'Região/cidade do produtor' },
     { id: 'emb', nome: 'Data de embalagem' },
@@ -110,7 +110,7 @@ export function svgEan(ean: string, alturaMm = 9): string {
 // ------------------------------------------------------------------ desenho
 
 export type EmpresaEtiqueta = {
-  empresa: string; endereco: string; bairro: string; cidade: string; cep: string; tel: string;
+  empresa: string; endereco: string; bairro: string; cidade: string; cep: string; tel: string; fruta?: string;
   textoLegal: string; largura: number; altura: number; colunas: number; espaco: number; margem: number;
 };
 
@@ -162,7 +162,7 @@ export function htmlEtiqueta(d: DadosEtiqueta): string {
       e.cep ? linha('CEP: ' + e.cep, mono) : '',
     ] : []),
     c.has('tel') && e.tel ? linha('TEL: ' + e.tel, mono) : '',
-    c.has('produto') ? linha(d.produto.nome.toUpperCase(), 'font-weight:700;font-size:3.3mm;margin-top:2.2mm') : '',
+    c.has('produto') ? linha(((e.fruta || '').trim() || d.produto.nome).toUpperCase(), 'font-weight:700;font-size:3.3mm;margin-top:2.2mm') : '',
     c.has('produtor') && d.produtor ? linha(d.produtor.nome.toUpperCase(), 'font-size:3mm;margin-top:1.6mm') : '',
     c.has('regiao') && d.produtor && d.produtor.regiao ? linha(d.produtor.regiao.toUpperCase(), mono) : '',
     c.has('emb') ? linha('EMB: ' + dataBR(d.emb), mono + ';margin-top:0.8mm') : '',

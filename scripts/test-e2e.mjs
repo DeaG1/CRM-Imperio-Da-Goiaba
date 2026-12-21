@@ -202,6 +202,9 @@ async function testes() {
   r = await adm('PUT', '/api/configuracoes', { etiqueta: { empresa: 'Capital Teste', cep: '86420-000', largura: 50, colunas: 2 } });
   ok(r.status === 200 && r.data.etiqueta.empresa === 'Capital Teste' && r.data.etiqueta.altura === 50 && /MAPA 458/.test(r.data.etiqueta.textoLegal) && r.data.empresa.nome === 'Goiaba Teste', 'etiqueta: dados da empresa salvos sem perder o resto', r.data.etiqueta);
   ok((await adm('PUT', '/api/configuracoes', { etiqueta: { colunas: 9 } })).status === 400, 'etiqueta: mais de 4 colunas recusado');
+  ok(r.data.etiqueta.fruta === 'Goiaba Vermelha' && r.data.etiqueta.cidade === 'Carlópolis - PR', 'etiqueta: rastreio já vem com a fruta e o endereço da etiqueta antiga', r.data.etiqueta);
+  r = await adm('PUT', '/api/configuracoes', { etiqueta: { fruta: 'Goiaba Branca' } });
+  ok(r.status === 200 && r.data.etiqueta.fruta === 'Goiaba Branca' && r.data.etiqueta.empresa === 'Capital Teste', 'etiqueta: fruta do rastreio é salva sem perder o resto', r.data.etiqueta);
 
   grupo('Usuários e senha');
   r = await adm('POST', '/api/usuarios', { nome: 'Carla', usuario: 'carla', senha: 'segredo1', role: 'colaborador' });
